@@ -2,15 +2,15 @@ package integration.memory;
 
 import com.douggo.login.application.dto.AuthDataDto;
 import com.douggo.login.application.dto.AuthSuccessDto;
+import com.douggo.login.application.gateway.*;
 import com.douggo.login.domain.entity.Scope;
 import com.douggo.login.domain.entity.User;
 import com.douggo.login.infrastructure.gateway.Argon2.PasswordEncryptionGatewayArgon2;
-import com.douggo.login.application.gateway.AuthorizationTokenGateway;
+import com.douggo.login.infrastructure.gateway.JPA.SessionGatewayJPA;
 import com.douggo.login.infrastructure.gateway.Memory.*;
 import com.douggo.login.infrastructure.gateway.mappers.*;
-import com.douggo.login.application.gateway.PasswordEncryptionGateway;
-import com.douggo.login.application.gateway.PasswordGateway;
-import com.douggo.login.application.gateway.UserGateway;
+import com.douggo.login.infrastructure.persistence.refreshToken.RefreshTokenEntity;
+import com.douggo.login.infrastructure.persistence.session.SessionEntity;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +37,8 @@ public class ProcessLoginUseCaseIntegrationTest {
     private final UserMapper userMapper = new UserMapper();
     private final PasswordMapper passwordMapper = new PasswordMapper();
     private final AuthorizationTokenMapper authorizationTokenMapper = new AuthorizationTokenMapper();
+    private final SessionMapper sessionMapper = new SessionMapper();
+    private final RefreshTokenMapper refreshTokenMapper = new RefreshTokenMapper();
 
     private List<UserEntity> userRepository;
     private List<PasswordEntity> passwordRepository;
@@ -44,11 +46,15 @@ public class ProcessLoginUseCaseIntegrationTest {
     private List<UserScopeEntity> userScopeRepository;
     private List<AuthorizationTokenEntity> tokenRepository;
     private List<AuthorizationTokenScopeEntity> tokenScopeRepository;
+    private List<SessionEntity> sessionRepository;
+    private List<RefreshTokenEntity> refreshTokenRepository;
 
     private UserGateway userGateway;
     private PasswordGateway passwordGateway;
     private PasswordEncryptionGateway passwordEncryptionGateway;
     private AuthorizationTokenGateway authorizationTokenGateway;
+    private SessionGateway sessionGateway;
+    private RefreshTokenGateway refreshTokenGateway;
 
     private ProcessLoginUseCase processLoginUseCase;
 
@@ -58,13 +64,12 @@ public class ProcessLoginUseCaseIntegrationTest {
         this.createScope();
         this.bindScopeToUser();
         this.setupProcessLoginUseCase();
-
     }
 
     private void registerUser() {
         this.userRepository = new ArrayList<>();
         this.passwordRepository = new ArrayList<>();
-        this.userGateway = new UserGatewayMemory(this.userMapper, this.userRepository, Clock.system(ZoneId.of("America/Sao_Paulo"));
+        this.userGateway = new UserGatewayMemory(this.userMapper, this.userRepository, Clock.system(ZoneId.of("America/Sao_Paulo")));
         this.passwordEncryptionGateway = new PasswordEncryptionGatewayArgon2();
         this.passwordGateway = new PasswordGatewayMemory(this.passwordMapper, this.userMapper, passwordRepository);
 
@@ -103,6 +108,7 @@ public class ProcessLoginUseCaseIntegrationTest {
     private void setupProcessLoginUseCase() {
         this.tokenRepository = new ArrayList<>();
         this.tokenScopeRepository = new ArrayList<>();
+
         this.authorizationTokenGateway = new AuthorizationTokenGatewayMemory(
                 this.tokenRepository,
                 this.userScopeRepository,
@@ -110,11 +116,29 @@ public class ProcessLoginUseCaseIntegrationTest {
                 this.authorizationTokenMapper
 
         );
+
+        this.sessionRepository = new ArrayList<>();
+        this.refreshTokenRepository = new ArrayList<>();
+
+        this.sessionGateway = new SessionGatewayMemory(
+                this.sessionMapper,
+                this.sessionRepository,
+                Clock.system(ZoneId.of("America/Sao_Paulo"))
+        );
+
+        this.refreshTokenGateway = new RefreshTokenGatewayMemory(
+                this.refreshTokenMapper,
+                this.refreshTokenRepository,
+                Clock.system(ZoneId.of("America/Sao_Paulo"))
+        );
+
         this.processLoginUseCase = new ProcessLoginUseCase(
                 this.userGateway,
                 this.passwordGateway,
                 this.passwordEncryptionGateway,
-                this.authorizationTokenGateway
+                this.authorizationTokenGateway,
+                this.sessionGateway,
+                this.refreshTokenGateway
         );
     }
 
